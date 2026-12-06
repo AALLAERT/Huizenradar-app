@@ -298,13 +298,17 @@ async function load() {
   $("#sync").textContent = "Laden…";
   const [vk, beo, app] = await Promise.all([getFile("config/voorkeuren.json"),
     getFile("config/beoordelingen.json").catch(() => ({ text: '{"favorieten":{},"verborgen":{},"notities":{}}', sha: null })),
-    getRaw("data/app.json").then(JSON.parse)]);
+    getRaw("data/app.json").then(JSON.parse).catch(e => { if (e.status === 404) return null; throw e; })]);
   S.vk = JSON.parse(vk.text); S.vkSha = vk.sha; S.draft = structuredClone(S.vk);
   S.beo = JSON.parse(beo.text); S.beoSha = beo.sha;
   for (const key of ["favorieten", "verborgen", "notities"]) S.beo[key] = S.beo[key] || {};
-  S.app = app;
-  const d = new Date(app.bijgewerkt);
-  $("#sync").innerHTML = `Laatste ronde<br><b>${esc(d.toLocaleString("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</b>`;
+  S.app = app || { huizen: [], bronnen: [], model: {}, kenmerken: KENMERK_LABELS,
+    gemeenten: Object.fromEntries(Object.keys(S.vk.gemeenten || {}).map(g => [g, []])) };
+  S.wacht = !app;
+  if (app) {
+    const d = new Date(app.bijgewerkt);
+    $("#sync").innerHTML = `Laatste ronde<br><b>${esc(d.toLocaleString("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</b>`;
+  } else $("#sync").textContent = "Eerste ronde bezig";
   bevestigPlanning();
   render();
 }
@@ -334,6 +338,11 @@ function bereken(vk) {
   });
 }
 const KOOP = ["koopje", "topkoopje"];
+const KENMERK_LABELS = { garage: "Garage", carport: "Carport", tuin_zuid: "Tuin op het zuiden", instapklaar: "Instapklaar",
+  te_renoveren: "Te renoveren", nieuwbouw: "Nieuwbouw", gelijkvloers: "Gelijkvloers wonen", open_keuken: "Open keuken",
+  rustig: "Rustige ligging", snelweg: "Dicht bij de snelweg", zonnepanelen: "Zonnepanelen", warmtepomp: "Warmtepomp",
+  vloerverwarming: "Vloerverwarming", zwembad: "Zwembad", kelder: "Kelder", zolder: "Zolder", bureau: "Bureau / thuiswerkplek",
+  drukke_weg: "Aan een drukke weg", overstroming: "Overstromingsgevoelig" };
 const isKoopje = x => KOOP.includes((x.r.waarde || {}).label);
 const isNieuw = x => !x.r.startimport && (Date.now() - new Date(x.r.eerst_gezien)) < 7 * 864e5;
 
@@ -403,6 +412,10 @@ function renderHuizen() {
     nieuw: (a, b) => String(b.r.eerst_gezien).localeCompare(String(a.r.eerst_gezien)) };
   list.sort(by[S.sort]);
   const page = list.slice(0, S.shown);
+  if (S.wacht) {
+    $("#lijst").innerHTML = `<div class="leeg">De radar is bezig met zijn eerste ronde met scores en waardeschattingen (± 30 minuten). Herlaad deze pagina daarna. Je wensen kan je intussen al instellen.</div>`;
+    $("#meer").classList.add("hide"); return;
+  }
   $("#lijst").innerHTML = page.length ? page.map(x => kaart(x, P)).join("")
     : `<div class="leeg">${f === "favorieten" ? "Nog geen favorieten. Tik op ☆ bij een huis." : f === "koopjes" ? "Nu geen koopjes die passen. De radar blijft zoeken." : "Geen huizen in deze selectie."}</div>`;
   $("#meer").classList.toggle("hide", list.length <= S.shown);
