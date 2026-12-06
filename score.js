@@ -59,16 +59,14 @@
   }
 
   function kenmerkenScore(r, P) {
-    const want = Object.entries(P.kenmerken).filter(([, v]) => v === "plus" || v === "moet").map(([k]) => k);
-    const avoid = Object.entries(P.kenmerken).filter(([, v]) => v === "min").map(([k]) => k);
-    if (!Array.isArray(r.kenmerken)) {
-      const have = new Set(r.kenmerken_titel || []);
-      return clamp(0.5 + 0.15 * want.filter(k => have.has(k)).length - 0.25 * avoid.filter(k => have.has(k)).length);
+    // neutraal tenzij de advertentie iets vermeldt: gewenst +0,15, ongewenst -0,25 (zelfde als score.py)
+    const have = new Set((Array.isArray(r.kenmerken) ? r.kenmerken : r.kenmerken_titel) || []);
+    let plus = 0, minus = 0;
+    for (const [k, v] of Object.entries(P.kenmerken)) {
+      if ((v === "plus" || v === "moet") && have.has(k)) plus++;
+      if (v === "min" && have.has(k)) minus++;
     }
-    const have = new Set(r.kenmerken);
-    const pos = want.length ? want.filter(k => have.has(k)).length / want.length : 0.5;
-    const neg = avoid.filter(k => have.has(k)).length;
-    return clamp(0.3 + 0.7 * pos - 0.35 * neg);
+    return clamp(0.5 + 0.15 * plus - 0.25 * minus);
   }
 
   function onderdelen(r, P) {
