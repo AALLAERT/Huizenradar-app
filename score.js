@@ -45,6 +45,7 @@
         reasons.push(`perceel ${perc} m² (wellicht rij- of halfopen)`);
       else labels.push("check bebouwing");
     }
+    if (!(r.slpk || r.bewoonbaar || r.perceel) && r.detail) reasons.push("te weinig gegevens (project of geen woning?)");
     if (r.slpk && r.slpk < P.min_slaapkamers) reasons.push(`${r.slpk} slaapkamer(s)`);
     if (r.bewoonbaar && r.bewoonbaar < P.min_bewoonbaar) reasons.push(`${r.bewoonbaar} m² bewoonbaar`);
     if (r.perceel && r.perceel < P.min_perceel) reasons.push(`perceel ${r.perceel} m²`);
