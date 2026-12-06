@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b4442c">
+<meta name="robots" content="noindex">
+<title>Huizenradar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b4442c'/%3E%3Cpath d='M14 32 32 16l18 16v16a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z' fill='%23fff'/%3E%3Ccircle cx='32' cy='38' r='6' fill='%23b4442c'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rustig, zakelijk, warm – een makelaarsdossier dat voor jou werkt.
+   IDEA: een radar die huizen rangschikt; de score is het eerste wat je ziet.
+   PICTURE: de huizenlijst zelf, met foto, scorering en waardebalk.
+   COLOUR: wit/antraciet, baksteenrood als accent, groen enkel voor koopjes.
+   TYPE: Manrope, cijfers vet en tabellarisch. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f5f4f1,#111316);--card:light-dark(#ffffff,#1a1d21);--ink:light-dark(#16181b,#ecebe7);
+ --muted:light-dark(#5c6067,#a3a8af);--line:light-dark(#e3e0da,#2b2f35);--soft:light-dark(#f0eee9,#22262b);
+ --brick:#b4442c;--brick-ink:light-dark(#9a3622,#f19479);--deal:light-dark(#0b7a5c,#45d3a8);
+ --deal-bg:light-dark(#e3f4ee,#11352b);--warn:light-dark(#9a5a00,#f2b65e);--warn-bg:light-dark(#fbf0de,#3a2c12);
+ --bad:light-dark(#a3301f,#ff8f7c);--r:14px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;
+ overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--brick-ink)}
+.num{font-variant-numeric:tabular-nums}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
+ border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) max(4vw,14px) 0}
+.top-row{display:flex;align-items:center;gap:12px;max-width:1180px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.logo svg{width:30px;height:30px;flex:none}
+.sync{margin-left:auto;font-size:13px;color:var(--muted);text-align:right}
+.tabs{display:flex;gap:4px;max-width:1180px;margin:8px auto 0;overflow-x:auto}
+.tabs a{flex:none;padding:10px 14px;text-decoration:none;color:var(--muted);font-weight:700;font-size:15px;border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--brick)}
+main{max-width:1180px;margin:0 auto;padding:18px max(4vw,14px) 120px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;
+ background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;font-size:15px;max-width:min(92vw,520px);
+ box-shadow:0 8px 30px rgb(0 0 0/.25)}
+</style>
+<header class="top">
+ <div class="top-row">
+  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#b4442c"/><path d="M14 32 32 16l18 16v16a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z" fill="#fff"/><circle cx="32" cy="38" r="6" fill="#b4442c"/></svg>Huizenradar</div>
+  <div class="sync" id="sync"></div>
+ </div>
+ <nav class="tabs" id="tabs">
+  <a href="#huizen" data-v="huizen">Huizen</a><a href="#wensen" data-v="wensen">Wensen</a><a href="#bronnen" data-v="bronnen">Radar</a>
+ </nav>
+</header>
+
+<main>
+
+<style>
+.setup{max-width:560px;margin:4vh auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:clamp(20px,4vw,34px)}
+.setup h1{font-size:clamp(26px,5vw,34px);line-height:1.1;margin:0 0 10px;letter-spacing:-.02em}
+.setup p{color:var(--muted);margin:0 0 14px}
+.field{display:grid;gap:6px;margin:14px 0}
+.field label{font-weight:700;font-size:14px}
+.inp{width:100%;min-height:46px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px}
+.inp:focus-visible,.btn:focus-visible,.seg button:focus-visible,.chip:focus-visible{outline:3px solid color-mix(in srgb,var(--brick) 55%,transparent);outline-offset:2px}
+.btn{min-height:46px;border:0;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;background:var(--brick);color:#fff}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.err{color:var(--bad);font-weight:600;font-size:14px;min-height:20px}
+.small{font-size:13px;color:var(--muted)}
+</style>
+<section id="v-setup" class="hide">
+ <div class="setup">
+  <h1>Koppel de app aan je radar</h1>
+  <p>Plak hier de sleutel die je op GitHub maakte (begint met <b>github_pat_</b>). Hij blijft enkel op dit toestel bewaard en gaat rechtstreeks naar GitHub.</p>
+  <form id="f-setup">
+   <div class="field"><label for="tok">Persoonlijke sleutel</label>
+    <input class="inp" id="tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required></div>
+   <details class="small"><summary>Andere repository</summary>
+    <div class="field"><label for="repo">Repository (eigenaar/naam)</label><input class="inp" id="repo" value="AALLAERT/Huizenradar"></div></details>
+   <p class="err" id="setup-err"></p>
+   <button class="btn" type="submit" id="setup-btn">Koppelen</button>
+  </form>
+ </div>
+</section>
+
+<style>
+.hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.stat b{display:block;font-size:clamp(24px,4vw,32px);line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.stat span{font-size:13px;color:var(--muted);font-weight:600}
+.stat.good b{color:var(--deal)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;flex:1 1 420px}
+.chip{flex:none;min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar select,.bar input{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 10px;font-size:16px}
+.bar input{flex:1 1 160px}
+@media(max-width:700px){.hero{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section id="v-huizen" class="hide">
+ <div class="hero" id="hero"></div>
+ <div class="bar">
+  <div class="chips" id="flt" role="group" aria-label="Filter">
+   <button class="chip" data-f="passend" aria-pressed="true">Passend</button>
+   <button class="chip" data-f="koopjes">Koopjes</button>
+   <button class="chip" data-f="nieuw">Nieuw</button>
+   <button class="chip" data-f="favorieten">Favorieten</button>
+   <button class="chip" data-f="alles">Alle huizen</button>
+   <button class="chip" data-f="verborgen">Verborgen</button>
+  </div>
+  <input id="zoek" type="search" placeholder="Zoek gemeente of tekst" aria-label="Zoeken">
+  <select id="sort" aria-label="Sorteren">
+   <option value="score">Hoogste score</option><option value="koopje">Grootste koopje</option>
+   <option value="prijs">Laagste prijs</option><option value="nieuw">Nieuwste</option>
+  </select>
+ </div>
+ <div id="lijst"></div>
+ <div style="text-align:center;margin-top:16px"><button class="btn ghost hide" id="meer">Meer tonen</button></div>
+</section>
+
+<style>
+#lijst{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.card{position:relative;z-index:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+.ph{position:relative;aspect-ratio:16/10;background:var(--soft)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .noimg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px}
+.ring{position:absolute;left:10px;top:10px;width:58px;height:58px;border-radius:50%;background:var(--card);display:grid;place-items:center;
+ box-shadow:0 4px 14px rgb(0 0 0/.25)}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring b{font-size:20px;font-weight:800;letter-spacing:-.02em;position:relative}
+.deal{position:absolute;right:10px;top:10px;padding:5px 10px;border-radius:999px;font-size:13px;font-weight:800;background:var(--deal-bg);color:var(--deal)}
+.deal.top{background:var(--deal);color:#fff}
+.deal.maybe{background:var(--warn-bg);color:var(--warn)}
+.deal.dear{background:var(--soft);color:var(--muted)}
+.body{padding:14px 16px 12px;display:grid;gap:8px;flex:1}
+.price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.price b{font-size:24px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.price span{font-weight:700}
+.drop{font-size:13px;color:var(--deal);font-weight:700;white-space:nowrap}
+.facts{color:var(--muted);font-size:14px;font-weight:600}
+.titel{font-size:14px;line-height:1.35}
+.val{font-size:13px;color:var(--muted)}
+.vbar{position:relative;height:8px;border-radius:99px;background:var(--soft);margin:6px 0 2px}
+.vbar i{position:absolute;top:0;bottom:0;border-radius:99px;background:color-mix(in srgb,var(--deal) 30%,transparent)}
+.vbar u{position:absolute;top:-4px;width:3px;height:16px;background:var(--ink);border-radius:2px;text-decoration:none}
+.vbar s{position:absolute;top:-5px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--brick);border:3px solid var(--card)}
+.pts{display:flex;flex-wrap:wrap;gap:5px}
+.pt{font-size:12.5px;font-weight:700;padding:3px 8px;border-radius:7px;background:var(--deal-bg);color:var(--deal)}
+.pt.min{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.pt.lab{background:var(--soft);color:var(--muted)}
+.why{font-size:13px;color:var(--bad);font-weight:600}
+.foot{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:8px 10px 8px 16px}
+.foot .who{flex:1 1 0;min-width:110px;font-size:12.5px;color:var(--muted);line-height:1.3}
+.ico{flex:none;width:44px;height:44px;border-radius:10px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center;font-size:20px;color:var(--muted)}
+.ico[aria-pressed=true]{color:var(--brick)}
+.open{flex:none;min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border-radius:10px;background:var(--soft);color:var(--ink);font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
+.leeg{grid-column:1/-1;background:var(--card);border:1px dashed var(--line);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted)}
+</style>
+
+<style>
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.box h2{font-size:18px;margin:0 0 4px;letter-spacing:-.01em}
+.box>p{margin:0 0 10px;color:var(--muted);font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row.st{grid-template-columns:minmax(0,1fr)}
+.row label{font-weight:600;font-size:15px}
+.row .hint{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin-top:-4px}
+.eur{display:flex;align-items:center;gap:6px}
+.eur input,.row input[type=number]{width:132px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:16px;text-align:right}
+.row select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;font-size:16px}
+.sw{position:relative;width:52px;height:30px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw span{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:.2s;pointer-events:none}
+.sw span::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgb(0 0 0/.3)}
+.sw input:checked+span{background:var(--brick)}
+.sw input:checked+span::after{transform:translateX(22px)}
+.sw input:focus-visible+span{outline:3px solid color-mix(in srgb,var(--brick) 55%,transparent);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:nowrap}
+.seg button{min-height:38px;padding:6px 10px;border:0;background:var(--bg);font-size:13.5px;font-weight:700;cursor:pointer;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button[data-v=uit][aria-pressed=true],.seg button[data-v=min][aria-pressed=true]{background:var(--bad);color:#fff}
+.seg button[data-v=favoriet][aria-pressed=true],.seg button[data-v=moet][aria-pressed=true]{background:var(--brick);color:#fff}
+.gm{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:8px 0;border-top:1px solid var(--line)}
+.gm>span{font-weight:600;flex:1 1 140px}
+.gm span small{color:var(--muted);font-weight:600;margin-left:6px}
+.rng{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:center;gap:10px}
+.rng input{width:100%;accent-color:var(--brick);min-height:32px}
+.save{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);
+ padding:12px max(4vw,14px) calc(12px + env(safe-area-inset-bottom))}
+.save div{max-width:1180px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.save p{margin:0 auto 0 0;font-weight:700}
+.save p small{display:block;font-weight:600;color:var(--muted);font-size:13px}
+.checks{display:flex;gap:6px;flex-wrap:wrap}
+.checks label{display:flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;cursor:pointer}
+.checks input{width:18px;height:18px;accent-color:var(--brick)}
+@media(max-width:820px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.seg button{padding:6px 7px;font-size:12.5px}.eur input,.row input[type=number]{width:112px}}
+</style>
+<section id="v-wensen" class="hide">
+ <div class="wgrid" id="wform"></div>
+</section>
+<div class="save hide" id="savebar"><div>
+ <p id="preview">–</p>
+ <button class="btn ghost" id="reset" type="button">Ongedaan maken</button>
+ <button class="btn" id="opslaan" type="button" disabled>Opslaan</button>
+</div></div>
+
+<style>
+.src-list{display:grid;gap:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.src{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 14px;border-top:1px solid var(--line)}
+.src:first-child{border-top:0}
+.src small{display:block;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:6px;background:var(--deal)}
+.dot.w{background:var(--warn)}.dot.x{background:var(--bad)}
+.runs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.explain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.explain .box p{color:var(--ink);font-size:14.5px;margin:6px 0}
+@media(max-width:820px){.explain{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="v-bronnen" class="hide">
+ <div class="runs"><button class="btn" id="nu">Nu zoeken</button><span id="runstat" class="small"></span></div>
+ <div class="src-list" id="srcs"></div>
+ <div class="explain">
+  <div class="box"><h2>Hoe de score werkt</h2>
+   <p>Elk huis krijgt per onderdeel 0 tot 100%: prijs, geschatte waarde, ligging, ruimte, perceel, energie, slaapkamers en kenmerken. De score is het gewogen gemiddelde met de gewichten die je bij Wensen kiest. Wat de advertentie niet vermeldt, telt als neutraal.</p></div>
+  <div class="box"><h2>Hoe de waarde geschat wordt</h2>
+   <p id="model-txt">–</p>
+   <p class="small">Een indicatie, geen schatting door een expert. Gebruik ze om op te merken wat opvallend goedkoop of duur is, en laat bij interesse een schatter of je makelaar kijken.</p></div>
+ </div>
+ <p class="small" style="margin-top:18px">Sleutel op dit toestel: <button class="btn ghost" id="logout" style="min-height:36px;padding:4px 12px">Wissen</button></p>
+</section>
+
+</main>
+<div class="toast hide" id="toast" role="status" aria-live="polite"></div>
+
+<script src="score.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const eur = v => v ? "€ " + Math.round(v).toLocaleString("nl-BE") : "prijs ?";
+const k = v => v ? "€ " + Math.round(v / 1000) + "k" : "?";
+const nf = v => Math.round(v).toLocaleString("nl-BE");
+const store = {
+  get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
+  set(key, v) { try { localStorage.setItem(key, v); } catch (e) {} },
+  del(key) { try { localStorage.removeItem(key); } catch (e) {} },
+};
+const S = { token: store.get("hr_token"), repo: store.get("hr_repo") || "AALLAERT/Huizenradar",
+  app: null, vk: null, vkSha: null, draft: null, beo: null, beoSha: null, filter: "passend", sort: "score", q: "", shown: 40 };
+
+function toast(msg, ms = 4200) {
+  const t = $("#toast"); t.textContent = msg; t.classList.remove("hide");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hide"), ms);
+}
+
+// ------------------------------------------------------------------ GitHub
+async function gh(path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${S.repo}${path}`, {
+    cache: "no-store", ...opts,
+    headers: { Authorization: `Bearer ${S.token}`, Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) } });
+  if (!r.ok) { const e = new Error(`GitHub ${r.status}`); e.status = r.status; try { e.body = await r.json(); } catch (x) {} throw e; }
+  return r;
+}
+const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, "")), c => c.charCodeAt(0)));
+function b64enc(str) {
+  const bytes = new TextEncoder().encode(str); let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function getFile(path) {
+  const j = await (await gh(`/contents/${path}?ref=main`)).json();
+  return { text: b64dec(j.content || ""), sha: j.sha };
+}
+async function getRaw(path) {
+  return (await gh(`/contents/${path}?ref=main`, { headers: { Accept: "application/vnd.github.raw+json" } })).text();
+}
+async function putFile(path, text, sha, message) {
+  const r = await gh(`/contents/${path}`, { method: "PUT", body: JSON.stringify({ message, content: b64enc(text), sha, branch: "main" }) });
+  return (await r.json()).content.sha;
+}
+
+// ------------------------------------------------------------------ laden
+async function load() {
+  $("#sync").textContent = "Laden…";
+  const [vk, beo, app] = await Promise.all([getFile("config/voorkeuren.json"),
+    getFile("config/beoordelingen.json").catch(() => ({ text: '{"favorieten":{},"verborgen":{},"notities":{}}', sha: null })),
+    getRaw("data/app.json").then(JSON.parse)]);
+  S.vk = JSON.parse(vk.text); S.vkSha = vk.sha; S.draft = structuredClone(S.vk);
+  S.beo = JSON.parse(beo.text); S.beoSha = beo.sha;
+  for (const key of ["favorieten", "verborgen", "notities"]) S.beo[key] = S.beo[key] || {};
+  S.app = app;
+  const d = new Date(app.bijgewerkt);
+  $("#sync").innerHTML = `Laatste ronde<br><b>${esc(d.toLocaleString("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</b>`;
+  bevestigPlanning();
+  render();
+}
+
+// De automatische planning van GitHub start pas als een persoon het werkbestand één keer aanpast.
+async function bevestigPlanning() {
+  if (store.get("hr_planning_" + S.repo)) return;
+  try {
+    const f = await getFile(".github/workflows/radar.yml");
+    if (!/# Planning bevestigd via de app/.test(f.text)) {
+      const txt = f.text.replace(/\n?$/, "\n# Planning bevestigd via de app\n");
+      await putFile(".github/workflows/radar.yml", txt, f.sha, "Planning bevestigd via de app");
+      toast("Automatische planning bevestigd: de radar draait voortaan 4x per dag.");
+    }
+    store.set("hr_planning_" + S.repo, "1");
+  } catch (e) { S.planningFout = e.status; }
+}
+
+// ------------------------------------------------------------------ rekenen
+function profielVan(vk) { return HR.profiel(vk, S.beo, S.app.gemeenten); }
+function bereken(vk) {
+  const P = profielVan(vk);
+  return S.app.huizen.map(r => {
+    const f = HR.filter(r, P);
+    const s = HR.score(r, P);
+    return { r, ok: f.ok, labels: f.labels, reasons: f.reasons, score: s.score, parts: s.onderdelen };
+  });
+}
+const KOOP = ["koopje", "topkoopje"];
+const isKoopje = x => KOOP.includes((x.r.waarde || {}).label);
+const isNieuw = x => !x.r.startimport && (Date.now() - new Date(x.r.eerst_gezien)) < 7 * 864e5;
+
+function uitleg(x, P) {
+  const r = x.r, plus = [], min = [], w = r.waarde || {}, wens = P.wensen;
+  if (KOOP.includes(w.label)) plus.push(`${Math.round(w.verschil * 100)}% onder geschatte waarde`);
+  else if (w.label === "duur") min.push(`${Math.round(-w.verschil * 100)}% boven geschatte waarde`);
+  const pr = P.prioriteit[r.gemeente];
+  if (pr === "favoriet") plus.push("Favoriete gemeente"); else if (pr === "minder") min.push("Gemeente op 'minder'");
+  if (r.prijs && r.prijs <= wens.ideale_prijs) plus.push("Binnen ideale prijs");
+  else if (r.prijs && r.prijs > wens.budget) min.push("Boven budget");
+  if (x.parts.ruimte >= 1 && r.bewoonbaar) plus.push(`${r.bewoonbaar} m² wonen`);
+  else if (x.parts.ruimte < 0.5 && r.bewoonbaar) min.push(`Maar ${r.bewoonbaar} m²`);
+  if (x.parts.perceel >= 1 && r.perceel) plus.push(`${nf(r.perceel)} m² grond`);
+  else if (x.parts.perceel < 0.5 && r.perceel) min.push(`Klein perceel`);
+  if (r.epc_label && x.parts.energie >= 1) plus.push(`EPC ${r.epc_label}`);
+  else if (["E", "F"].includes(r.epc_label)) min.push(`EPC ${r.epc_label}: renovatieplicht`);
+  const kl = S.app.kenmerken || {};
+  for (const kk of (Array.isArray(r.kenmerken) ? r.kenmerken : (r.kenmerken_titel || []))) {
+    const v = P.kenmerken[kk];
+    if (v === "plus" || v === "moet") plus.push(kl[kk] || kk); else if (v === "min") min.push(kl[kk] || kk);
+  }
+  return { plus: plus.slice(0, 6), min: min.slice(0, 4) };
+}
+
+// ------------------------------------------------------------------ huizen
+function render() {
+  const view = (location.hash || "#huizen").slice(1);
+  if (!S.token) { show("setup"); return; }
+  if (!S.app) return;
+  show(["huizen", "wensen", "bronnen"].includes(view) ? view : "huizen");
+}
+function show(v) {
+  for (const s of ["setup", "huizen", "wensen", "bronnen"]) $("#v-" + s).classList.toggle("hide", s !== v);
+  $("#tabs").classList.toggle("hide", v === "setup");
+  for (const a of document.querySelectorAll("#tabs a")) {
+    if (a.dataset.v === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+  $("#savebar").classList.toggle("hide", v !== "wensen");
+  if (v === "huizen") renderHuizen();
+  if (v === "wensen") renderWensen();
+  if (v === "bronnen") renderBronnen();
+}
+
+function renderHuizen() {
+  const all = bereken(S.vk), P = profielVan(S.vk);
+  const ok = all.filter(x => x.ok);
+  $("#hero").innerHTML = [
+    [ok.length, "passende huizen"], [ok.filter(isKoopje).length, "koopjes", "good"],
+    [ok.filter(isNieuw).length, "nieuw deze week"], [ok.filter(x => x.score >= 80).length, "met score 80+"]]
+    .map(([n, l, c]) => `<div class="stat ${c || ""}"><b class="num">${n}</b><span>${l}</span></div>`).join("");
+  let list = all;
+  const f = S.filter;
+  if (f === "passend") list = ok;
+  else if (f === "koopjes") list = ok.filter(isKoopje);
+  else if (f === "nieuw") list = ok.filter(isNieuw);
+  else if (f === "favorieten") list = all.filter(x => S.beo.favorieten[x.r.id]);
+  else if (f === "verborgen") list = all.filter(x => S.beo.verborgen[x.r.id]);
+  else list = all.filter(x => !x.r.dubbel_van);
+  if (S.q) {
+    const q = S.q.toLowerCase();
+    list = list.filter(x => [x.r.gemeente, x.r.titel, x.r.bron, x.r.adres, x.r.postcode].join(" ").toLowerCase().includes(q));
+  }
+  const by = { score: (a, b) => b.score - a.score || (a.r.prijs || 9e9) - (b.r.prijs || 9e9),
+    koopje: (a, b) => ((b.r.waarde || {}).verschil ?? -9) - ((a.r.waarde || {}).verschil ?? -9),
+    prijs: (a, b) => (a.r.prijs || 9e9) - (b.r.prijs || 9e9),
+    nieuw: (a, b) => String(b.r.eerst_gezien).localeCompare(String(a.r.eerst_gezien)) };
+  list.sort(by[S.sort]);
+  const page = list.slice(0, S.shown);
+  $("#lijst").innerHTML = page.length ? page.map(x => kaart(x, P)).join("")
+    : `<div class="leeg">${f === "favorieten" ? "Nog geen favorieten. Tik op ☆ bij een huis." : f === "koopjes" ? "Nu geen koopjes die passen. De radar blijft zoeken." : "Geen huizen in deze selectie."}</div>`;
+  $("#meer").classList.toggle("hide", list.length <= S.shown);
+  $("#meer").textContent = `Meer tonen (${list.length - S.shown})`;
+}
+
+function ring(sc) {
+  const c = 2 * Math.PI * 25, col = sc >= 80 ? "var(--deal)" : sc >= 60 ? "var(--brick)" : "var(--muted)";
+  return `<div class="ring" title="Score ${sc}/100"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="none" stroke="var(--line)" stroke-width="5"/>
+    <circle cx="29" cy="29" r="25" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c * sc / 100).toFixed(1)} ${c.toFixed(1)}"/></svg><b class="num">${sc}</b></div>`;
+}
+function dealBadge(w) {
+  if (!w || !w.label) return "";
+  const pct = Math.round(Math.abs(w.verschil || 0) * 100);
+  if (w.label === "topkoopje") return `<span class="deal top">Topkoopje −${pct}%</span>`;
+  if (w.label === "koopje") return `<span class="deal">Koopje −${pct}%</span>`;
+  if (w.label === "mogelijk koopje") return `<span class="deal maybe">Mogelijk koopje</span>`;
+  if (w.label === "duur") return `<span class="deal dear">+${pct}% duur</span>`;
+  return "";
+}
+function waardeBlok(r) {
+  const w = r.waarde;
+  if (!w || !w.schatting) return "";
+  const lo = Math.min(w.laag, r.prijs || w.laag) * 0.95, hi = Math.max(w.hoog, r.prijs || w.hoog) * 1.05;
+  const pos = v => ((v - lo) / (hi - lo) * 100).toFixed(1);
+  return `<div class="val">Geschatte waarde <b class="num" style="color:var(--ink)">${eur(w.schatting)}</b> <span class="num">(${k(w.laag)}–${k(w.hoog)})</span>
+    <div class="vbar"><i style="left:${pos(w.laag)}%;right:${(100 - pos(w.hoog)).toFixed(1)}%"></i><u style="left:${pos(w.schatting)}%"></u>${r.prijs ? `<s style="left:${pos(r.prijs)}%" title="Vraagprijs"></s>` : ""}</div>
+    ${w.zeker ? "" : `<span class="small">Ruwe schatting: niet alle gegevens zijn gekend.</span>`}</div>`;
+}
+function schoneTitel(r) {
+  let t = (r.titel || "").replace(/\s+/g, " ").trim();
+  const b = (r.bron || "").split(/[ -]/)[0];
+  if (b) t = t.replace(new RegExp("\\s*[|\\-–]\\s*[^|\\-–]*" + b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[^|\\-–]*$", "i"), "");
+  return /^(huis|woning|te koop)$/i.test(t) ? "" : t;
+}
+function kaart(x, P) {
+  const r = x.r, u = uitleg(x, P), titel = schoneTitel(r);
+  const facts = [r.slpk && `${r.slpk} slpk`, r.bewoonbaar && `${r.bewoonbaar} m²`, r.perceel && `${nf(r.perceel)} m² grond`,
+    r.epc_label && `EPC ${r.epc_label}`, r.bouwjaar && `bj ${r.bouwjaar}`, r.bebouwing && `${r.bebouwing}`].filter(Boolean).join(" · ");
+  const fav = !!S.beo.favorieten[r.id], hid = !!S.beo.verborgen[r.id];
+  const img = r.foto && /^https:\/\//.test(r.foto) ? `<img src="${esc(r.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  const drop = r.laatste_daling ? `<span class="drop">▼ was ${k(r.laatste_daling.van)}</span>` : "";
+  const labs = x.labels.filter(l => !["favoriet", "koopje", "topkoopje"].includes(l));
+  const since = r.eerst_gezien ? new Date(r.eerst_gezien).toLocaleDateString("nl-BE", { day: "numeric", month: "short" }) : "";
+  const link = /^https?:\/\//.test(r.url) ? r.url : "#";
+  return `<article class="card">
+   <div class="ph">${img}<div class="noimg">${img ? "" : "geen foto"}</div>${ring(x.score)}${dealBadge(r.waarde)}</div>
+   <div class="body">
+    <div class="price"><b class="num">${eur(r.prijs)}</b><span>${esc(r.gemeente || "locatie ?")}</span>${drop}</div>
+    ${facts ? `<div class="facts num">${esc(facts)}</div>` : ""}
+    ${titel ? `<div class="titel">${esc(titel)}</div>` : ""}
+    ${waardeBlok(r)}
+    <div class="pts">${u.plus.map(p => `<span class="pt">${esc(p)}</span>`).join("")}${u.min.map(p => `<span class="pt min">${esc(p)}</span>`).join("")}${labs.map(p => `<span class="pt lab">${esc(p)}</span>`).join("")}</div>
+    ${x.ok ? "" : `<div class="why">Past niet: ${esc(x.reasons.join(", "))}</div>`}
+   </div>
+   <div class="foot"><span class="who">${esc(r.bron)}${since ? ` · sinds ${esc(since)}` : ""}</span>
+    <button class="ico" data-fav="${esc(r.id)}" aria-pressed="${fav}" aria-label="Favoriet">${fav ? "★" : "☆"}</button>
+    <button class="ico" data-hide="${esc(r.id)}" aria-pressed="${hid}" aria-label="${hid ? "Terug tonen" : "Verbergen"}" title="${hid ? "Terug tonen" : "Niet interessant"}">${hid ? "↺" : "✕"}</button>
+    <a class="open" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Bekijk ↗</a></div>
+  </article>`;
+}
+
+let beoTimer = null;
+function markeer(kind, id) {
+  const m = S.beo[kind];
+  if (m[id]) delete m[id]; else m[id] = new Date().toISOString().slice(0, 10);
+  if (kind === "verborgen" && m[id]) toast("Verborgen. Je krijgt er geen meldingen meer over.");
+  renderHuizen();
+  clearTimeout(beoTimer);
+  beoTimer = setTimeout(bewaarBeo, 1500);
+}
+async function bewaarBeo(retry = true) {
+  try {
+    S.beoSha = await putFile("config/beoordelingen.json", JSON.stringify(S.beo, null, 2) + "\n", S.beoSha, "Favorieten/verborgen bijgewerkt via de app");
+  } catch (e) {
+    if (retry && (e.status === 409 || e.status === 422)) {
+      const f = await getFile("config/beoordelingen.json"); const remote = JSON.parse(f.text);
+      for (const key of ["favorieten", "verborgen", "notities"]) S.beo[key] = { ...(remote[key] || {}), ...S.beo[key] };
+      S.beoSha = f.sha; return bewaarBeo(false);
+    }
+    toast("Bewaren mislukt (" + (e.status || "netwerk") + "). Probeer later opnieuw.");
+  }
+}
+
+// ------------------------------------------------------------------ wensen
+const KEUZES_G = [["favoriet", "Favoriet"], ["goed", "Goed"], ["minder", "Minder"], ["uit", "Uit"]];
+const KEUZES_K = [["moet", "Moet"], ["plus", "Pluspunt"], ["neutraal", "Neutraal"], ["min", "Liever niet"]];
+const GEWICHTEN = [["prijs", "Prijs", "Hoe dicht bij je ideale prijs"], ["waarde", "Koopje", "Hoeveel onder de geschatte waarde"],
+  ["ligging", "Ligging", "Je voorkeur per gemeente"], ["ruimte", "Woonruimte", "Bewoonbare oppervlakte"],
+  ["perceel", "Perceel", "Grootte van de grond"], ["energie", "Energie", "EPC-label"],
+  ["slaapkamers", "Slaapkamers", "Aantal slaapkamers"], ["kenmerken", "Kenmerken", "Garage, zuidtuin, … zoals hieronder"]];
+const EPCS = ["A+", "A", "B", "C", "D", "E", "F"];
+
+const seg = (name, val, opts) => `<div class="seg" role="group">${opts.map(([v, l]) =>
+  `<button type="button" data-seg="${esc(name)}" data-v="${v}" aria-pressed="${v === val}">${l}</button>`).join("")}</div>`;
+const sw = (path, val) => `<span class="sw"><input type="checkbox" data-path="${path}" ${val ? "checked" : ""}><span></span></span>`;
+const num = (path, val, step = 1, euro = false) => euro
+  ? `<span class="eur">€<input type="number" inputmode="numeric" step="${step}" min="0" data-path="${path}" value="${esc(val)}"></span>`
+  : `<input type="number" inputmode="numeric" step="${step}" min="0" data-path="${path}" value="${esc(val)}">`;
+const sel = (path, val, opts) => `<select data-path="${path}">${opts.map(o => `<option ${o === val ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+const row = (label, ctrl, hint = "", cls = "") => `<div class="row ${cls}"><label>${label}</label>${ctrl}${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
+
+function renderWensen() {
+  const d = S.draft, f = d.filters, w = d.wensen;
+  const tel = {};
+  for (const r of S.app.huizen) if (r.gemeente) tel[r.gemeente] = (tel[r.gemeente] || 0) + 1;
+  const gem = Object.keys({ ...S.app.gemeenten, ...(d.extra_gemeenten || {}) });
+  $("#wform").innerHTML = `
+  <div class="box"><h2>Budget</h2><p>Tot de ideale prijs telt de prijs volledig mee; daarboven daalt de score stap voor stap.</p>
+   ${row("Ideale prijs", num("wensen.ideale_prijs", w.ideale_prijs, 5000, true))}
+   ${row("Budget", num("wensen.budget", w.budget, 5000, true), "Daarboven krijgt een huis het label 'boven budget'.")}
+   ${row("Maximumprijs", num("filters.max_prijs", f.max_prijs, 5000, true), "Duurder wordt nooit getoond.")}
+   ${row("Minimumprijs", num("filters.min_prijs", f.min_prijs, 5000, true), "Goedkoper is bijna altijd grond of een garage.")}
+   ${row("Prijs op aanvraag tonen", sw("filters.prijs_onbekend_tonen", f.prijs_onbekend_tonen))}
+  </div>
+  <div class="box"><h2>Het huis</h2><p>Gewenst bepaalt de score, minimum is een harde grens.</p>
+   ${row("Slaapkamers gewenst", num("wensen.slaapkamers", w.slaapkamers))}
+   ${row("Slaapkamers minimum", num("filters.min_slaapkamers", f.min_slaapkamers))}
+   ${row("Woonruimte gewenst (m²)", num("wensen.bewoonbaar", w.bewoonbaar, 10))}
+   ${row("Woonruimte minimum (m²)", num("filters.min_bewoonbaar", f.min_bewoonbaar, 10))}
+   ${row("Perceel gewenst (m²)", num("wensen.perceel", w.perceel, 50))}
+   ${row("Perceel minimum (m²)", num("filters.min_perceel", f.min_perceel, 50))}
+   ${row("EPC gewenst", sel("wensen.epc", w.epc, EPCS))}
+   ${row("Slechtste EPC dat mag", sel("filters.epc_slechtst", f.epc_slechtst, EPCS), "Bij E of F geldt na aankoop een renovatieplicht tot label D binnen 6 jaar.")}
+  </div>
+  <div class="box"><h2>Bebouwing en status</h2>
+   ${row("Bebouwing", `<div class="checks">${["open", "halfopen", "gesloten"].map(b => `<label><input type="checkbox" data-beb="${b}" ${f.bebouwing.includes(b) ? "checked" : ""}>${b}</label>`).join("")}</div>`, "", "st")}
+   ${row("Onbekende bebouwing tonen", sw("filters.onbekende_bebouwing_tonen", f.onbekende_bebouwing_tonen), "Veel advertenties vermelden het niet. Ze krijgen dan het label 'check bebouwing'.")}
+   ${row("…tenzij perceel kleiner dan (m²)", num("filters.min_perceel_onbekende_bebouwing", f.min_perceel_onbekende_bebouwing, 50))}
+   ${row("Huizen in optie tonen", sw("filters.optie_tonen", f.optie_tonen), "Uit: huizen met een bod of optie verdwijnen uit de lijst en de meldingen.")}
+  </div>
+  <div class="box"><h2>Meldingen op je gsm</h2>
+   ${row("Meldingen aan", sw("meldingen.aan", d.meldingen.aan))}
+   ${row("Enkel vanaf score", `<div class="rng" style="width:min(220px,46vw)"><input type="range" min="0" max="100" step="5" data-path="meldingen.min_score" value="${d.meldingen.min_score}"><b class="num">${d.meldingen.min_score}</b></div>`)}
+   ${row("Koopjes altijd melden", sw("meldingen.koopjes_altijd", d.meldingen.koopjes_altijd), "Ook onder die score, als een huis duidelijk onder de geschatte waarde zit.")}
+   ${row("Prijsdalingen melden", sw("meldingen.prijsdalingen", d.meldingen.prijsdalingen))}
+  </div>
+  <div class="box"><h2>Wat telt hoe zwaar</h2><p>0 = telt niet mee, 5 = heel belangrijk.</p>
+   ${GEWICHTEN.map(([key, l, h]) => row(l, `<div class="rng" style="width:min(220px,46vw)"><input type="range" min="0" max="5" step="1" data-path="gewichten.${key}" value="${d.gewichten[key]}" aria-label="${l}"><b class="num">${d.gewichten[key]}</b></div>`, h)).join("")}
+  </div>
+  <div class="box"><h2>Kenmerken</h2><p>'Moet' laat enkel huizen door waarvan de advertentie het vermeldt.</p>
+   ${Object.entries(S.app.kenmerken || {}).map(([key, l]) => `<div class="gm"><span>${esc(l)}</span>${seg("k:" + key, d.kenmerken[key] || "neutraal", KEUZES_K)}</div>`).join("")}
+  </div>
+  <div class="box" style="grid-column:1/-1"><h2>Gemeenten</h2><p>Favoriet telt het zwaarst. 'Uit' haalt een gemeente uit de lijst en uit de meldingen. Tussen haakjes: huizen die de radar er nu kent.</p>
+   <div style="columns:2 300px;column-gap:28px">${gem.map(g => `<div class="gm" style="break-inside:avoid"><span>${esc(g)}<small>(${tel[g] || 0})</small></span>${seg("g:" + g, (d.gemeenten || {})[g] || "goed", KEUZES_G)}</div>`).join("")}</div>
+   <form id="f-gem" class="row" style="margin-top:10px;grid-template-columns:minmax(0,1fr) 110px auto">
+    <input class="inp" id="g-naam" placeholder="Gemeente toevoegen" aria-label="Naam gemeente">
+    <input class="inp" id="g-pc" inputmode="numeric" placeholder="Postcode" aria-label="Postcode">
+    <button class="btn ghost" type="submit">Toevoegen</button></form>
+   <p class="small">Een nieuwe gemeente wordt vanaf de volgende ronde ook bij de makelaars opgezocht.</p>
+  </div>`;
+  preview();
+}
+
+function setPath(obj, path, val) { const ks = path.split("."); let o = obj; while (ks.length > 1) o = o[ks.shift()]; o[ks[0]] = val; }
+function preview() {
+  const all = bereken(S.draft), ok = all.filter(x => x.ok);
+  const nOld = bereken(S.vk).filter(x => x.ok).length;
+  const meldbaar = ok.filter(x => x.score >= S.draft.meldingen.min_score || (S.draft.meldingen.koopjes_altijd && isKoopje(x))).length;
+  const dirty = JSON.stringify(S.draft) !== JSON.stringify(S.vk);
+  $("#preview").innerHTML = `${ok.length} passende huizen${dirty && ok.length !== nOld ? ` <span class="num" style="color:var(--muted)">(nu ${nOld})</span>` : ""}
+    <small>${ok.filter(isKoopje).length} koopjes · ${meldbaar} boven je meldingsdrempel</small>`;
+  $("#opslaan").disabled = !dirty; $("#reset").disabled = !dirty;
+}
+
+document.addEventListener("input", e => {
+  const t = e.target, p = t.dataset && t.dataset.path;
+  if (!p) return;
+  let v = t.type === "checkbox" ? t.checked : (t.type === "number" || t.type === "range") ? Number(t.value) : t.value;
+  setPath(S.draft, p, v);
+  if (t.type === "range") t.nextElementSibling.textContent = v;
+  preview();
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.beb) {
+    const set = new Set(S.draft.filters.bebouwing);
+    t.checked ? set.add(t.dataset.beb) : set.delete(t.dataset.beb);
+    if (!set.size) { t.checked = true; toast("Kies minstens één soort bebouwing."); return; }
+    S.draft.filters.bebouwing = ["open", "halfopen", "gesloten"].filter(b => set.has(b)); preview();
+  } else if (t.dataset && t.dataset.path && t.tagName === "SELECT") { setPath(S.draft, t.dataset.path, t.value); preview(); }
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.seg) {
+    const [kind, ...rest] = b.dataset.seg.split(":"), key = rest.join(":");
+    const tgt = kind === "g" ? (S.draft.gemeenten = S.draft.gemeenten || {}) : (S.draft.kenmerken = S.draft.kenmerken || {});
+    tgt[key] = b.dataset.v;
+    for (const s of b.parentElement.children) s.setAttribute("aria-pressed", s === b);
+    preview();
+  } else if (b.dataset.fav) markeer("favorieten", b.dataset.fav);
+  else if (b.dataset.hide) markeer("verborgen", b.dataset.hide);
+  else if (b.dataset.f) {
+    S.filter = b.dataset.f; S.shown = 40;
+    for (const c of document.querySelectorAll("#flt .chip")) c.setAttribute("aria-pressed", c === b);
+    renderHuizen();
+  }
+});
+document.addEventListener("submit", e => {
+  if (e.target.id !== "f-gem") return;
+  e.preventDefault();
+  const naam = $("#g-naam").value.trim(), pcs = $("#g-pc").value.split(/[ ,;]+/).map(Number).filter(n => n >= 1000 && n <= 9992);
+  if (!naam || !pcs.length) { toast("Vul een naam en een geldige postcode in."); return; }
+  S.draft.extra_gemeenten = { ...(S.draft.extra_gemeenten || {}), [naam]: pcs };
+  S.draft.gemeenten = { ...(S.draft.gemeenten || {}), [naam]: "goed" };
+  renderWensen();
+});
+$("#reset").onclick = () => { S.draft = structuredClone(S.vk); renderWensen(); };
+$("#opslaan").onclick = async () => {
+  const btn = $("#opslaan"); btn.disabled = true; btn.textContent = "Bewaren…";
+  try {
+    S.draft.bijgewerkt = new Date().toISOString();
+    const txt = JSON.stringify(S.draft, null, 2) + "\n";
+    try { S.vkSha = await putFile("config/voorkeuren.json", txt, S.vkSha, "Wensen aangepast via de app"); }
+    catch (e) {
+      if (e.status !== 409 && e.status !== 422) throw e;
+      S.vkSha = (await getFile("config/voorkeuren.json")).sha;
+      S.vkSha = await putFile("config/voorkeuren.json", txt, S.vkSha, "Wensen aangepast via de app");
+    }
+    S.vk = structuredClone(S.draft);
+    toast("Opgeslagen. De radar rekent alles opnieuw (±10 minuten) en gebruikt deze wensen voor de meldingen.", 6000);
+  } catch (e) { toast("Opslaan mislukt (" + (e.status || "netwerk") + "). Controleer je sleutel bij Radar."); }
+  btn.textContent = "Opslaan"; preview();
+};
+
+// ------------------------------------------------------------------ radar
+async function renderBronnen() {
+  const m = S.app.model || {};
+  $("#model-txt").textContent = m.ok
+    ? `De radar vergelijkt elk huis met de vraagprijzen van ${m.n} huizen die nu te koop staan. Hij houdt rekening met woonoppervlakte, perceel, EPC, bebouwing, staat (nieuwbouw, instapklaar, te renoveren), zwembad en ligging. Bij een test op die huizen zat de schatting in de helft van de gevallen minder dan ${Math.round(m.fout * 100)}% naast de vraagprijs. Een koopje moet minstens zo ver onder de schatting zitten.`
+    : "Er zijn nog te weinig huizen met volledige gegevens om de waarde te schatten.";
+  const srcs = [...(S.app.bronnen || [])].sort((a, b) => (a.ok && a.woningen ? 1 : 0) - (b.ok && b.woningen ? 1 : 0) || a.naam.localeCompare(b.naam));
+  $("#srcs").innerHTML = srcs.map(s => `<div class="src"><span class="dot ${s.ok && s.woningen ? "" : s.ok ? "w" : "x"}"></span>
+    <div><b>${esc(s.naam)}</b><small>${s.fout ? esc(s.fout) : s.ok ? `${s.woningen} woningen op de site` : ""}</small></div>
+    <span class="num small">${s.woningen || 0}</span></div>`).join("");
+  if (S.planningFout) $("#runstat").textContent = `Let op: de planning kon niet bevestigd worden (GitHub ${S.planningFout}). Geef de sleutel ook het recht Workflows.`;
+  try {
+    const runs = (await (await gh("/actions/runs?per_page=3")).json()).workflow_runs || [];
+    const r = runs[0];
+    if (r && !S.planningFout) {
+      const when = new Date(r.run_started_at || r.created_at).toLocaleString("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      $("#runstat").textContent = r.status === "completed" ? `Laatste ronde ${when}: ${r.conclusion === "success" ? "gelukt" : r.conclusion}.` : `De radar draait nu (gestart ${when}).`;
+    }
+  } catch (e) {}
+}
+$("#nu").onclick = async () => {
+  try { await gh("/actions/workflows/radar.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
+    toast("De radar zoekt nu. Over ±10 minuten zie je het resultaat."); setTimeout(renderBronnen, 4000);
+  } catch (e) { toast("Starten mislukt (" + (e.status || "netwerk") + "). De sleutel heeft het recht Actions nodig."); }
+};
+$("#logout").onclick = () => { store.del("hr_token"); S.token = null; location.hash = ""; render(); };
+
+// ------------------------------------------------------------------ opstart
+$("#zoek").addEventListener("input", e => { S.q = e.target.value.trim(); S.shown = 40; renderHuizen(); });
+$("#sort").addEventListener("change", e => { S.sort = e.target.value; renderHuizen(); });
+$("#meer").onclick = () => { S.shown += 40; renderHuizen(); };
+$("#f-setup").addEventListener("submit", async e => {
+  e.preventDefault();
+  const tok = $("#tok").value.trim(), repo = $("#repo").value.trim() || "AALLAERT/Huizenradar";
+  $("#setup-err").textContent = ""; $("#setup-btn").disabled = true; $("#setup-btn").textContent = "Controleren…";
+  S.token = tok; S.repo = repo;
+  try {
+    await gh("");
+    store.set("hr_token", tok); store.set("hr_repo", repo);
+    location.hash = "#huizen"; await load();
+  } catch (err) {
+    S.token = null;
+    $("#setup-err").textContent = err.status === 401 ? "Deze sleutel wordt niet aanvaard. Controleer of je hem volledig kopieerde."
+      : err.status === 404 ? "Geen toegang tot deze repository. Kies bij de sleutel 'Only select repositories' → Huizenradar."
+      : "Verbinding met GitHub mislukt. Probeer opnieuw.";
+  }
+  $("#setup-btn").disabled = false; $("#setup-btn").textContent = "Koppelen";
+});
+window.addEventListener("hashchange", render);
+if (S.token) load().catch(e => { $("#sync").textContent = ""; if (e.status === 401) { store.del("hr_token"); S.token = null; render(); toast("Je sleutel is niet meer geldig. Koppel opnieuw."); } else toast("Laden mislukt. Herlaad de pagina."); });
+render();
+}
+</script>
+</body>
+</html>
